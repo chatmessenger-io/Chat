@@ -445,6 +445,7 @@ window.addEventListener('offline', () => { NET_OFF = true; paintBar(); });
 window.addEventListener('online', () => { NET_OFF = false; toast('Conexión restablecida'); });
 
 function toLogin(){
+  cacheClearAll();
   localStorage.removeItem('cm_token'); S.me = null; S.screen = 'auth'; S.mode = 'login'; S.question = null; S.hint = '';
   closeViewer(); closeModal(); render();
 }
@@ -592,12 +593,19 @@ function checkStatusNotify(st){
   saveSeen([...seen, ...ids]);
 }
 
+/* CACHÉ LOCAL: lista de chats y últimos mensajes por usuario, para mostrarlos al instante */
+const CACHE_KEY = () => 'cm_cache_' + (S.me ? S.me.id : 'x');
+function cacheRead(){ try { return JSON.parse(localStorage.getItem(CACHE_KEY()) || 'null') || {chats:null, msgs:{}}; } catch(e){ return {chats:null, msgs:{}}; } }
+function cacheWrite(c){ try { localStorage.setItem(CACHE_KEY(), JSON.stringify(c)); } catch(e){} }
+function cacheClearAll(){ try { Object.keys(localStorage).filter(k => k.startsWith('cm_cache_')).forEach(k => localStorage.removeItem(k)); } catch(e){} }
+
 async function refreshList(){
   // Los chats no dependen de los estados: si los estados fallan, la lista igual se muestra
   const [a, b] = await Promise.allSettled([api('GET', '/api/chats'), api('GET', '/api/statuses')]);
   if (a.status === 'fulfilled'){
     NOTI.checkChats(a.value.chats);
     S.chats = a.value.chats; S.chatsLoaded = true; S.listErr = '';
+    const cc = cacheRead(); cc.chats = a.value.chats; cacheWrite(cc);
   } else {
     S.listErr = a.reason && a.reason.message ? a.reason.message : 'No se pudieron cargar los chats';
     S.chatsLoaded = true;
@@ -613,6 +621,8 @@ async function openChat(chatId, userId){
   if (!id){ const j = await api('POST', '/api/chats/open', {id: userId}); id = j.chatId; }
   const c = S.chats.find(x => x.chatId === id);
   Object.assign(S, {chatId:id, replyTo:null, msgs:[], pending:[], lastId:0, otherRead:0, lastRead:-1, sig:'', pc:{}, other: c ? c.user : null, screen:'chat'});
+  const cc = cacheRead(), cm = cc.msgs && cc.msgs[id];
+  if (cm && cm.msgs && cm.msgs.length){ S.msgs = cm.msgs; S.lastId = cm.lastId || 0; S.other = cm.other || S.other; S.otherRead = cm.otherRead || 0; S.replaceMsgs = true; }
   render(); await fillChat();
 }
 
@@ -693,8 +703,10 @@ function applyVars(){
 
 async function fillChat(){
   const id = S.chatId; if (!id) return;
-  let j; try { j = await api('GET', `/api/chats/${id}/messages?after=${S.lastId}`); } catch(e){ return; }
+  const after = S.replaceMsgs ? 0 : S.lastId;
+  let j; try { j = await api('GET', `/api/chats/${id}/messages?after=${after}`); } catch(e){ return; }
   if (S.chatId !== id) return;
+  if (S.replaceMsgs){ S.replaceMsgs = false; S.msgs = []; S.lastId = 0; }
   S.other = j.other; S.otherRead = j.otherRead; S.pc = j.prefs.chat || {}; S.prefs.global = j.prefs.global || {};
   (j.edits || []).forEach(e => { const m = S.msgs.find(x => x.id === e.id); if (m){ m.body = e.body; m.edited_at = e.edited_at; } });
   const hid = new Set(j.hidden || []);
@@ -714,6 +726,10 @@ async function fillChat(){
   const sub = $('#sub'); if (sub) sub.textContent = S.other && S.other.last_seen ? activo(S.other.last_seen) : '';
   if (j.top && j.top > S.lastId) S.lastId = j.top;
   S.otherTyping = !!j.typing;
+  const cc2 = cacheRead(); cc2.msgs = cc2.msgs || {};
+  cc2.msgs[id] = {msgs: S.msgs.slice(-60), lastId: S.lastId, other: S.other, otherRead: S.otherRead};
+  const ks = Object.keys(cc2.msgs); if (ks.length > 8) ks.slice(0, ks.length - 8).forEach(k => delete cc2.msgs[k]);
+  cacheWrite(cc2);
   applyVars(); fillMsgs(false);
 }
 
@@ -2273,8 +2289,9 @@ applyAppIcon();
   setTimeout(notiGate, 2300);
 })();
 (async function boot(){
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (localStorage.getItem('cm_token')){
-    try{ await loadMe(); S.screen = 'list'; }
+    try{ await loadMe(); S.screen = 'list'; const cc = cacheRead(); if (cc.chats){ S.chats = cc.chats; S.chatsLoaded = true; } }
     catch(e){ localStorage.removeItem('cm_token'); S.screen = 'auth'; }
   }
   render();
