@@ -235,6 +235,7 @@ button.gbl{border:0;font:inherit;cursor:pointer}
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bgc,#000)}
 .top{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 8px}
 .brand{font-weight:700;font-size:22px;flex:1;display:flex;align-items:center;gap:8px;min-width:0}
+.brand .bk{color:var(--blue)}
 .iconbtn{width:38px;height:38px;border-radius:50%;background:#1c1c1e;display:grid;place-items:center;flex:none}
 .search{margin:4px 16px 10px;background:#262628;border-radius:999px;padding:10px 14px;display:flex;gap:8px;align-items:center}
 .search input{flex:1;min-width:0;font-size:16px;background:none;border:0;outline:0}
@@ -463,7 +464,7 @@ function renderList(){
   $('#app').innerHTML = `<div class="screen">
     <div class="top">
       <button data-act="mymenu" aria-label="Mi perfil" style="flex:none">${avatar(S.me,'av')}</button>
-      <div class="brand">${logo(30)}<span>Chat Messenger</span></div>
+      <div class="brand"><span><span class="bk">Chat</span> Messenger</span></div>
       <button class="iconbtn" data-act="friends" title="Amigos">${ICON_PEOPLE}</button>
     </div>
     <div class="search">
