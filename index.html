@@ -22,7 +22,7 @@ button{cursor:pointer}
 .sub{color:var(--gray);font-size:13px}
 .bio{color:#c7c7cc;font-size:14px;max-width:320px;white-space:pre-wrap}
 .empty{padding:30px 20px;color:var(--gray);text-align:center}
-.btn{display:block;width:100%;text-align:center;background:linear-gradient(90deg,var(--blue2),var(--blue));color:#fff;border-radius:999px;padding:13px 18px;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.25);box-shadow:0 6px 18px rgba(60,200,80,.35)}
+.btn{display:block;width:100%;text-align:center;background:linear-gradient(90deg,var(--blue2),var(--blue));color:#fff;border-radius:999px;padding:13px 18px;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.25);box-shadow:0 6px 18px color-mix(in srgb,var(--blue) 40%,transparent)}
 .btn.ghost{background:rgba(255,255,255,.12);box-shadow:none;border:1px solid rgba(255,255,255,.35)}
 .btn.danger{background:#ff453a;box-shadow:none}
 .mini{background:var(--blue);color:#fff;border-radius:999px;padding:7px 12px;font-size:13px;white-space:nowrap}
@@ -32,7 +32,7 @@ button{cursor:pointer}
 .dk{background:#1c1c1e;border-radius:12px;padding:12px;width:100%;color:#fff;font-size:15px}
 select.dk{width:auto;padding:7px 10px;background:#2c2c2e}
 textarea.dk{resize:vertical;min-height:70px}
-.lnk{color:#b8f53c;font-weight:700;cursor:pointer;text-decoration:none}
+.lnk{color:var(--blue);font-weight:700;cursor:pointer;text-decoration:none}
 .err{color:#ff453a;font-size:14px;min-height:18px;text-align:center}
 /* AUTH: fondo de pinceladas verdes (assets/fondo.jpg) */
 .auth{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;background:#0b2a10 url('assets/fondo.jpg') center/cover no-repeat}
@@ -227,7 +227,7 @@ button.gbl{border:0;font:inherit;cursor:pointer}
 .se-tinfo{margin:6px 14px 0;font-size:13px;color:#aaa;text-align:center}
 .se-prev video{cursor:pointer}
 .se-aud{background:#1c1c1e;border:0;color:#fff;border-radius:999px;padding:13px 16px;font-size:14px;flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.se-send{width:52px;height:52px;border-radius:50%;background:#25d366;border:0;color:#fff;display:grid;place-items:center;flex:none}
+.se-send{width:52px;height:52px;border-radius:50%;background:var(--blue);border:0;color:#fff;display:grid;place-items:center;flex:none}
 .se-sheet{position:absolute;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;z-index:2}
 .se-sheetin{background:#1c1c1e;width:100%;border-radius:18px 18px 0 0;padding:18px 16px 24px;max-height:75%;overflow:auto;display:flex;flex-direction:column;gap:10px;box-sizing:border-box}
 .se-h{font-weight:700;font-size:17px;margin-bottom:4px}
@@ -247,8 +247,8 @@ button.gbl{border:0;font:inherit;cursor:pointer}
 .vedit svg{width:16px;height:16px}
 .vlike{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(20,20,22,.85);color:#fff;display:grid;place-items:center;padding:0}
 .vlike svg{width:22px;height:22px}
-.vlike.on{color:#22c55e;border-color:#22c55e}
-.vlk{color:#22c55e;display:inline-flex;align-items:center;gap:4px}
+.vlike.on{color:var(--blue);border-color:var(--blue)}
+.vlk{color:var(--blue);display:inline-flex;align-items:center;gap:4px}
 .vlk svg{width:14px;height:14px}
 /* AVISO OBLIGATORIO DE NOTIFICACIONES EN LA APP */
 .gate{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;box-sizing:border-box}
@@ -299,7 +299,7 @@ button.gbl{border:0;font:inherit;cursor:pointer}
 .st{width:8px;height:8px;border-radius:50%;display:inline-block}
 .st.pending{background:#8e8e93}
 .st.sent{background:var(--blue)}
-.st.read{background:#30d158}
+.st.read{background:var(--blue)}
 .st.failed{background:#ff453a}
 .composer{padding:8px 12px calc(env(safe-area-inset-bottom,0px) + 10px);flex:none}
 .pill{display:flex;align-items:center;background:#262628;border-radius:999px;padding:6px 6px 6px 16px}
@@ -337,7 +337,7 @@ button.gbl{border:0;font:inherit;cursor:pointer}
 .upspin{width:18px;height:18px;border:3px solid rgba(255,255,255,.25);border-top-color:var(--blue);border-radius:50%;animation:upspin .8s linear infinite;flex:none}
 @keyframes upspin{to{transform:rotate(360deg)}}
 /* BOTONES DE LA APP: un poco más brillantes */
-.btn{filter:brightness(1.12);box-shadow:0 6px 22px rgba(60,200,80,.5)}
+.btn{filter:brightness(1.12);box-shadow:0 6px 22px color-mix(in srgb,var(--blue) 50%,transparent)}
 .btn.ghost{background:rgba(255,255,255,.18)}
 /* LOGIN: fondo completo teñido + tarjeta difuminada (blur) con brillo central del tema */
 .auth.v2{background:var(--fondo-tint, url('assets/fondo.jpg')) center/cover no-repeat #000}
@@ -636,36 +636,52 @@ function applyAccent(c){
   const [r, g, b] = mix(col);
   const hex = '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
   document.documentElement.style.setProperty('--blue', col);
+  document.documentElement.style.setProperty('--green', col);
   setTint(col);
   document.documentElement.style.setProperty('--blue2', hex);
 }
-/* FONDO TEÑIDO: misma imagen (assets/fondo.jpg) en el color del tema, generada en canvas y cacheada */
-let FONDO_P = null; const TINT_C = {};
-function fondoImg(){
-  return FONDO_P || (FONDO_P = new Promise((res, rej) => {
-    const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('fondo')); i.src = 'assets/fondo.jpg';
-  }));
-}
-async function tintFor(c){
-  if (TINT_C[c]) return TINT_C[c];
-  const im = await fondoImg();
-  const w = 720, h = Math.round(720 * im.naturalHeight / im.naturalWidth);
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const ctx = cv.getContext('2d');
-  ctx.drawImage(im, 0, 0, w, h);
-  ctx.globalCompositeOperation = 'color'; ctx.fillStyle = c; ctx.fillRect(0, 0, w, h);
-  return (TINT_C[c] = cv.toDataURL('image/jpeg', 0.86));
+/* FONDO NEÓN: generado en canvas con el color del tema o del chat, cacheado por color */
+const NEON_C = {};
+function neonPath(x, p){ x.beginPath(); x.moveTo(p[0][0], p[0][1]); x.bezierCurveTo(p[1][0], p[1][1], p[2][0], p[2][1], p[3][0], p[3][1]); }
+function neonBg(c){
+  if (NEON_C[c]) return NEON_C[c];
+  const W = 720, H = 1280;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
+  const curves = [
+    [[-60, 260], [240, 90], [420, 520], [800, 300]],
+    [[-60, 700], [200, 600], [500, 960], [800, 780]],
+    [[-60, 1060], [260, 940], [520, 1200], [800, 1020]],
+    [[260, -60], [330, 360], [560, 480], [800, 330]]
+  ];
+  x.lineCap = 'round';
+  x.globalCompositeOperation = 'lighter';
+  for (const p of curves){
+    x.strokeStyle = c; x.shadowColor = c;
+    x.globalAlpha = 0.35; x.lineWidth = 40; x.shadowBlur = 70; neonPath(x, p); x.stroke();
+    x.globalAlpha = 0.8;  x.lineWidth = 9;  x.shadowBlur = 26; neonPath(x, p); x.stroke();
+    x.globalAlpha = 0.9;  x.lineWidth = 2.5; x.shadowBlur = 8; x.strokeStyle = '#ffffff'; x.shadowColor = c; neonPath(x, p); x.stroke();
+    x.strokeStyle = c;
+  }
+  x.globalAlpha = 1; x.shadowBlur = 0; x.globalCompositeOperation = 'source-over';
+  x.fillStyle = 'rgba(0,0,0,0.22)';
+  for (let y = 0; y < H; y += 4) x.fillRect(0, y, W, 2);
+  const g = x.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, H * 0.78);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.85)');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  return (NEON_C[c] = cv.toDataURL('image/jpeg', 0.88));
 }
 function setTint(c){
-  tintFor(c).then(u => {
-    document.documentElement.style.setProperty('--fondo-tint', `url("${u}")`);
-    applyVars();
-  }).catch(() => {});
+  document.documentElement.style.setProperty('--fondo-tint', `url("${neonBg(c)}")`);
+  applyVars();
 }
 function applyVars(){
   const el = $('#cs'); if (!el) return;
-  el.style.setProperty('--mine', S.pc.bubble || S.prefs.global.bubble || '#30d158');
-  el.style.setProperty('--bgc', bgCss(getBg('chat_' + S.chatId) || getBg('global')));
+  const mine = S.pc.bubble || S.prefs.global.bubble || '#30d158';
+  el.style.setProperty('--mine', mine);
+  const b = getBg('chat_' + S.chatId) || getBg('global');
+  el.style.setProperty('--bgc', b ? bgCss(b) : `url("${neonBg(mine)}") center/cover no-repeat`);
 }
 
 async function fillChat(){
