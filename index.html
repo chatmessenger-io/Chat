@@ -336,6 +336,24 @@ button.gbl{border:0;font:inherit;cursor:pointer}
 .upbar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);background:#1c1c1e;color:#fff;border-radius:16px;padding:14px 16px;display:flex;align-items:center;gap:12px;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .upspin{width:18px;height:18px;border:3px solid rgba(255,255,255,.25);border-top-color:var(--blue);border-radius:50%;animation:upspin .8s linear infinite;flex:none}
 @keyframes upspin{to{transform:rotate(360deg)}}
+/* ESTILO GLASS (toda la app): fondo negro, tarjetas de vidrio con brillo del tema, campos en píldora */
+html,body{background:#000}
+.auth.v2{background:#000}
+.sec,.subbox,.sheet,.vsheet,.se-sheetin,.upbar,.flyout,.toast,.rbar,.se-cap{
+  background-color:rgba(12,14,12,.8);
+  background-image:radial-gradient(120% 90% at 0% 0%,color-mix(in srgb,var(--blue) 22%,transparent),transparent 60%);
+  backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);
+  border:1px solid rgba(255,255,255,.09);
+}
+.sec{border-radius:22px}
+.sec .it,.navrow{border-bottom-color:rgba(255,255,255,.07)}
+.inp{background:rgba(20,20,20,.92);border:1px solid #2a2a2a;border-radius:999px;padding:13px 18px}
+.dk{background:rgba(20,20,20,.92);border:1px solid #2a2a2a;border-radius:16px}
+.inp:focus,.dk:focus{border-color:var(--blue)}
+.search,.pill{background-color:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.iconbtn,.vsel,.navrow .navico,.ma-ico,.cbtn,.rxrow,.rxs,.addst-ic,.addst-x,.se-opt,.se-at,.se-aud,.tab,.mini.g{background-color:rgba(255,255,255,.08);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.btn.ghost{background-color:rgba(255,255,255,.1);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.chatTop{background:rgba(0,0,0,.6);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom-color:rgba(255,255,255,.07)}
 </style>
 </head>
 <body>
