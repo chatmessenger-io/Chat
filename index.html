@@ -1263,7 +1263,12 @@ function openStatEditor(f){
   }
 }
 function closeEditor(){
-  const ed = $('#sedit'); if (ed) ed.remove();
+  const ed = $('#sedit');
+  if (ed){
+    // Detiene el video del editor para que no siga sonando al publicar
+    ed.querySelectorAll('video').forEach(v => { try{ v.pause(); v.removeAttribute('src'); v.load(); }catch(e){} });
+    ed.remove();
+  }
   if (S.sedit){ URL.revokeObjectURL(S.sedit.url); }
   S.sedit = null;
 }
@@ -1467,7 +1472,7 @@ function encodeClip(file, start, end, plan){
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const v = document.createElement('video');
-    v.preload = 'auto'; v.playsInline = true; v.src = url;
+    v.preload = 'auto'; v.playsInline = true; v.muted = true; v.src = url; // sin sonido en el teléfono; el audio se graba igual
     let rec = null, iv = null, done = false;
     const finish = () => { done = true; clearInterval(iv); URL.revokeObjectURL(url); };
     const fail = msg => { if (done) return; finish(); try{ if (rec && rec.state !== 'inactive') rec.stop(); }catch(e){} reject(new Error(msg)); };
@@ -1735,9 +1740,9 @@ document.addEventListener('click', async e => {
             <button class="addst-ic" data-act="pickvideo" aria-label="Video">${ICON_VIDEO}<span>Video</span></button>
             <button class="addst-ic" data-act="addnote" aria-label="Texto">${ICON_TEXT}<span>Texto</span></button>
           </div></div>`, 'status');
-      case 'pickmedia': return $('#statfile').click();
-      case 'pickphoto': { const sf = $('#statfile'); sf.accept = 'image/*'; return sf.click(); }
-      case 'pickvideo': { const sf = $('#statfile'); sf.accept = 'video/*'; return sf.click(); }
+      case 'pickmedia': closeModal(); return $('#statfile').click();
+      case 'pickphoto': { closeModal(); const sf = $('#statfile'); sf.accept = 'image/*'; return sf.click(); }
+      case 'pickvideo': { closeModal(); const sf = $('#statfile'); sf.accept = 'video/*'; return sf.click(); }
       case 'vmenu': return vMenu();
       case 'vresume': return vResume();
       case 'vcomments': return vComments();
