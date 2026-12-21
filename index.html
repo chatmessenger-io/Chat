@@ -995,7 +995,7 @@ function openMyMenu(){
       <div class="sub">${esc(me.handle)}</div>
     </div>
     <div class="sec2">Cuenta</div>
-    <div class="sec"><button class="navrow" data-act="pickphoto"><span class="navico">${ICO_CAM}</span><span class="navtxt"><b>Cambiar foto</b></span>${ICON_CHEV}</button>${mmRow('perfil','Perfil',ICO_USER)}${mmRow('seguridad','Seguridad',ICO_LOCK)}<button class="navrow" data-act="notiask"><span class="navico">${ICO_BELL}</span><span class="navtxt"><b>Notificaciones</b><small>${NOTI.status()}</small></span>${ICON_CHEV}</button></div>
+    <div class="sec"><button class="navrow" data-act="pickprof"><span class="navico">${ICO_CAM}</span><span class="navtxt"><b>Cambiar foto</b></span>${ICON_CHEV}</button>${mmRow('perfil','Perfil',ICO_USER)}${mmRow('seguridad','Seguridad',ICO_LOCK)}<button class="navrow" data-act="notiask"><span class="navico">${ICO_BELL}</span><span class="navtxt"><b>Notificaciones</b><small>${NOTI.status()}</small></span>${ICON_CHEV}</button></div>
     <div class="sec2">Privacidad</div>
     <div class="sec">${mmRow('privacidad','Privacidad',ICO_SHIELD)}${mmRow('bloqueados','Usuarios bloqueados',ICO_BAN)}</div>
     <div class="sec2">Chats</div>
@@ -1833,7 +1833,6 @@ document.addEventListener('click', async e => {
         el.innerHTML = inp.type === 'text' ? EYE_OFF : EYE_ON;
         return;
       }
-      case 'pickphoto': return $('#profpic').click();
     }
   }catch(err){ toast(err.message); }
 });
