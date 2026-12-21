@@ -1792,7 +1792,7 @@ document.addEventListener('click', async e => {
           <input class="dk" name="note" maxlength="60" required placeholder="¿Qué onda?">
           <button class="btn" type="submit">Publicar</button>
           <button class="btn ghost" type="button" data-act="close">Cancelar</button></form>`, 'note');
-      case 'openst': { const f = findStatus(el.dataset.id); if (!f) return; return viewStatus(f.items, f.ownerId); }
+      case 'openst': { const f = findStatus(el.dataset.id); if (!f) return; return viewStatus([f.item], f.ownerId); }
       case 'viewstat': {
         const uid = el.dataset.uid;
         const items = uid === 'mine' ? S.statuses.mine : ((S.statuses.friends.find(f => String(f.user.id) === uid) || {}).items || []);
