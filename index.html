@@ -387,11 +387,11 @@ const PRIV_ALL = [['all','Todos'],['friends','Solo amigos'],['none','Nadie']];
 const PRIV_FIND = [['all','Todos'],['friends','Solo amigos en común'],['none','Nadie']];
 const PRIV_ITEMS = [['photo','Quién ve mi foto',PRIV_ALL],['bio','Quién ve mi presentación',PRIV_ALL],['seen','Quién ve mi última conexión',PRIV_ALL],['status','Quién ve mis estados',[['all','Todos'],['friends','Solo amigos'],['none','Nadie']]],['find','Quién puede encontrarme y enviarme solicitudes',PRIV_FIND]];
 
-const ICON_BACK = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" style="stroke:var(--blue)" stroke-width="2.5" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>';
+const ICON_BACK = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" style="stroke:var(--mine,var(--blue))" stroke-width="2.5" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>';
 const ICON_PHOTO = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>';
 const ICON_VIDEO = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10l5-3v10l-5-3"/></svg>';
 const ICON_TEXT = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M12 6v13M8 19h8"/></svg>';
-const ICON_INFO = '<svg width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" style="fill:var(--blue)"/><rect x="11" y="10" width="2" height="7" fill="#fff"/><circle cx="12" cy="7" r="1.4" fill="#fff"/></svg>';
+const ICON_INFO = '<svg width="26" height="26" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" style="fill:var(--mine,var(--blue))"/><rect x="11" y="10" width="2" height="7" fill="#fff"/><circle cx="12" cy="7" r="1.4" fill="#fff"/></svg>';
 const ICON_SEND = '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M3 11l18-8-8 18-2-8z"/></svg>';
 const ICON_PEOPLE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.8"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6zM15 14.5c3.5 0 6 1.7 6 5v.5h-5"/></svg>';
 // Logo: assets/logo.png (fondo transparente)
@@ -622,6 +622,7 @@ async function openChat(chatId, userId){
   const c = S.chats.find(x => x.chatId === id);
   Object.assign(S, {chatId:id, replyTo:null, msgs:[], pending:[], lastId:0, otherRead:0, lastRead:-1, sig:'', pc:{}, other: c ? c.user : null, screen:'chat'});
   const cc = cacheRead(), cm = cc.msgs && cc.msgs[id];
+  if (cm) S.pc = cm.pc || {};
   if (cm && cm.msgs && cm.msgs.length){ S.msgs = cm.msgs; S.lastId = cm.lastId || 0; S.other = cm.other || S.other; S.otherRead = cm.otherRead || 0; S.replaceMsgs = true; }
   render(); await fillChat();
 }
@@ -727,7 +728,7 @@ async function fillChat(){
   if (j.top && j.top > S.lastId) S.lastId = j.top;
   S.otherTyping = !!j.typing;
   const cc2 = cacheRead(); cc2.msgs = cc2.msgs || {};
-  cc2.msgs[id] = {msgs: S.msgs.slice(-60), lastId: S.lastId, other: S.other, otherRead: S.otherRead};
+  cc2.msgs[id] = {msgs: S.msgs.slice(-60), lastId: S.lastId, other: S.other, otherRead: S.otherRead, pc: S.pc};
   const ks = Object.keys(cc2.msgs); if (ks.length > 8) ks.slice(0, ks.length - 8).forEach(k => delete cc2.msgs[k]);
   cacheWrite(cc2);
   applyVars(); fillMsgs(false);
