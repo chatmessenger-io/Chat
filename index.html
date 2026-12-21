@@ -1484,16 +1484,16 @@ function capHTML(text){ return esc(text).replace(/@[\w.]+/g, m => `<b class="vme
 
 /* ---------- VIDEO DE ESTADO: recorte (máx. 30 s) y optimización ---------- */
 const SED_MAX = 30, SED_MIN = 1;     // duración permitida del tramo, en segundos
-const VID_BUDGET = 600 * 1024;       // tamaño objetivo por video; el servidor acepta hasta 700 KB
-const VID_CAP = 700 * 1024;
+const VID_BUDGET = 4200 * 1024;       // tamaño objetivo por video; el servidor acepta hasta 700 KB
+const VID_CAP = 5 * 1024 * 1024;
 const clampN = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // Reparte los bits disponibles entre video y audio según la duración del tramo
 function videoPlan(len, attempt){
-  let vBps = Math.min(260000, (VID_BUDGET * 8) / len - 24000);
-  const good = vBps >= 200000;
-  let side = good ? 480 : 360, fps = good ? 24 : 15;
-  if (attempt > 0){ vBps *= 0.6; side = 320; fps = 15; }   // segundo intento si quedó pesado
+  let vBps = Math.min(2500000, (VID_BUDGET * 8) / len - 24000);
+  const good = vBps >= 900000;
+  let side = good ? 720 : 480, fps = good ? 30 : 24;
+  if (attempt > 0){ vBps *= 0.6; side = 480; fps = 24; }   // segundo intento si quedó pesado
   return {vBps: Math.max(60000, Math.round(vBps)), side, fps};
 }
 
