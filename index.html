@@ -173,10 +173,9 @@ button.gbl{border:0;font:inherit;cursor:pointer}
 .b>.rq span{max-width:none;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #rbar{width:100%}
 .ed{font-size:10px;opacity:.6;margin-right:2px}
-.msgacts{display:flex;justify-content:space-between;gap:4px;margin:4px 0 2px}
-.msgact{min-width:0}
-.msgact{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:#fff;font-size:13px}
-.ma-ico{width:52px;height:52px;border-radius:50%;background:#2c2c2e;display:grid;place-items:center}
+.msgacts{display:flex;justify-content:space-between;gap:2px;margin:4px 0 2px}
+.msgact{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:#fff;font-size:11px;letter-spacing:-.2px;white-space:nowrap;padding:0}
+.ma-ico{width:46px;height:46px;border-radius:50%;background:#2c2c2e;display:grid;place-items:center}
 .msgbtn{padding:7px 14px!important;font-size:14px!important;line-height:1.2;min-height:0;box-shadow:none}
 .rxrow{display:flex;justify-content:space-between;align-items:center;background:#2c2c2e;border-radius:999px;padding:6px 10px;margin:2px 0 14px}
 .rx{background:none;border:0;font-size:28px;line-height:1;padding:6px;border-radius:50%;transition:transform .15s}
@@ -403,11 +402,21 @@ async function api(m, p, b, raw){
   return j;
 }
 
-function toast(msg){
-  document.querySelectorAll('.toast').forEach(x => x.remove());
-  const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg;
-  document.body.appendChild(d); setTimeout(() => d.remove(), 2600);
+let NET_OFF = !navigator.onLine, UP_T = '', TB_MSG = '', TB_T = null;
+function paintBar(){
+  let b = $('#upbar');
+  const txt = TB_MSG || UP_T || (NET_OFF ? 'No tienes conexión' : '');
+  if (!txt){ if (b) b.remove(); return; }
+  if (!b){ b = document.createElement('div'); b.id = 'upbar'; b.className = 'upbar'; document.body.appendChild(b); }
+  const spin = !TB_MSG && !!UP_T;
+  b.innerHTML = (spin ? '<span class="upspin"></span>' : '') + `<span>${esc(txt)}</span>`;
 }
+function toast(msg){
+  TB_MSG = msg; paintBar(); clearTimeout(TB_T);
+  TB_T = setTimeout(() => { TB_MSG = ''; paintBar(); }, 2600);
+}
+window.addEventListener('offline', () => { NET_OFF = true; paintBar(); });
+window.addEventListener('online', () => { NET_OFF = false; toast('Conexión restablecida'); });
 
 function toLogin(){
   localStorage.removeItem('cm_token'); S.me = null; S.screen = 'auth'; S.mode = 'login'; S.question = null; S.hint = '';
@@ -851,9 +860,11 @@ function fileToDataUrl(file, max){
 async function handleBgFile(f){
   if (!f) return;
   try{
+    upShow('Aplicando fondo…');
     const dataUrl = await fileToDataUrl(f, 900);
+    upHide();
     if (setBg(S.bgScope, {type:'img', v:dataUrl})){ applyVars(); toast('Fondo cambiado'); }
-  }catch(e){ toast(e.message || 'No se pudo cargar la imagen'); }
+  }catch(e){ upHide(); toast(e.message || 'No se pudo cargar la imagen'); }
   const bf = $('#bgfile'); if (bf) bf.value = '';
 }
 
@@ -866,7 +877,8 @@ async function setPref(kind, v, scope){
   }
   const chatId = scope === 'global' ? 0 : S.chatId;
   if (!chatId && scope !== 'global') return toast('Abre un chat primero');
-  await api('POST', '/api/prefs', {chatId, [kind]: v});
+  upShow(kind === 'bubble' ? 'Aplicando tema…' : 'Guardando…');
+  try { await api('POST', '/api/prefs', {chatId, [kind]: v}); } finally { upHide(); }
   if (scope === 'global') S.prefs.global = {...S.prefs.global, [kind]: v};
   if (scope === 'global' && kind === 'bubble') applyAccent(v);
   else S.pc = {...S.pc, [kind]: v};
@@ -936,14 +948,15 @@ async function cropSave(){
     canvas.width = canvas.height = 512;
     canvas.getContext('2d').drawImage(c.img, -c.ox / sc, -c.oy / sc, c.F / sc, c.F / sc, 0, 0, 512, 512);
     const blob = await new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error('No se pudo recortar la foto')), 'image/jpeg', 0.85));
-    toast('Subiendo...');
+    upShow('Actualizando foto de perfil…');
     const up = await api('POST', '/api/upload', undefined, blob);
     const j = await api('POST', '/api/me', {photo: up.key});
     S.me = j.me;
+    upHide();
     closeCropper();
     toast('Foto actualizada');
     if (S.screen === 'settings') render();
-  }catch(e){ toast(e.message); }
+  }catch(e){ upHide(); toast(e.message); }
 }
 function closeCropper(){
   if (S.crop){ URL.revokeObjectURL(S.crop.url); S.crop = null; }
@@ -1344,12 +1357,8 @@ async function sedSend(){
     upHide(); await refreshList(); toast('Estado publicado');
   }catch(e){ upHide(); toast(e.message); return; }
 }
-function upShow(t){
-  let b = $('#upbar');
-  if (!b){ b = document.createElement('div'); b.id = 'upbar'; b.className = 'upbar'; document.body.appendChild(b); }
-  b.innerHTML = `<span class="upspin"></span><span>${esc(t)}</span>`;
-}
-function upHide(){ const b = $('#upbar'); if (b) b.remove(); }
+function upShow(t){ UP_T = t; paintBar(); }
+function upHide(){ UP_T = ''; paintBar(); }
 
 async function vViewers(id){
   let d; try{ d = await api('GET', `/api/statuses/${id}/viewers`); }catch(e){ return toast(e.message); }
@@ -1652,7 +1661,7 @@ function renderSettings(){
       <div class="sec">${navRow('apariencia','Apariencia','Color de burbujas y fondo de los chats')}</div>
       <button class="btn danger" data-act="logout">Cerrar sesión</button>`;
   } else if (sp === 'perfil'){
-    body = `<div class="setcard">${avatar(me,'big')}<button class="mini" data-act="pickphoto">Cambiar foto de perfil</button></div>
+    body = `<div class="setcard">${avatar(me,'big')}<button class="mini" data-act="pickprof">Cambiar foto de perfil</button></div>
       <form id="profform" class="subbox">
         <div class="sub">Nombre visible</div><input class="dk" name="name" value="${esc(me.name)}" maxlength="40" required>
         <div class="sub">@usuario (para iniciar sesión y que te encuentren)</div><input class="dk" name="handle" value="${esc(me.handle)}" autocapitalize="off" required>
@@ -1763,6 +1772,7 @@ document.addEventListener('click', async e => {
             <button class="addst-ic" data-act="addnote" aria-label="Texto">${ICON_TEXT}<span>Texto</span></button>
           </div></div>`, 'status');
       case 'pickmedia': closeModal(); return $('#statfile').click();
+      case 'pickprof': return $('#profpic').click();
       case 'pickphoto': { closeModal(); const sf = $('#statfile'); sf.accept = 'image/*'; return sf.click(); }
       case 'pickvideo': { closeModal(); const sf = $('#statfile'); sf.accept = 'video/*'; return sf.click(); }
       case 'vmenu': return vMenu();
@@ -2003,17 +2013,20 @@ async function copyMsg(mid){
   toast(ok ? 'Mensaje copiado' : 'No se pudo copiar');
 }
 const ICO_FWD = ICO('<path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/>');
-function msgMenu(mid){
-  const m = S.msgs.find(x => x.id === mid);
-  if (!m) return;
+function msgFlags(m){
   const mine = m.sender_id === S.me.id;
   const isSt = STM.test(m.body || '');   // aviso de estado: no se edita ni se copia
   const canEdit = mine && !isSt && (Date.now() - m.created_at) <= 15 * 60 * 1000;
+  return {mine, isSt, canEdit};
+}
+function msgMenu(mid){
+  const m = S.msgs.find(x => x.id === mid);
+  if (!m) return;
   const myR = (m.reacts || []).find(r => r.u === S.me.id);
   const rx = REACTS.map(e => `<button class="rx ${myR && myR.e === e ? 'on' : ''}" data-act="msgreact" data-mid="${mid}" data-e="${e}" aria-label="Reaccionar ${e}">${e}</button>`).join('');
   const act = (a, svg, label) => `<button class="msgact" data-act="${a}" data-mid="${mid}"><span class="ma-ico">${svg}</span><span>${label}</span></button>`;
   modal(`<div class="rxrow">${rx}</div>
-    <div class="msgacts">${canEdit ? act('msgedit', ICO_PENCIL, 'Editar') : ''}${isSt ? '' : act('msgcopy', ICO_COPY, 'Copiar')}${act('msgreply', ICO_REPLY, 'Responder')}${act('msgfwd', ICO_FWD, 'Reenviar')}${act('msgmore', ICON_DOTS, 'Más')}${act('msgtrash', ICO_TRASH, 'Eliminar')}</div>
+    <div class="msgacts">${act('msgreply', ICO_REPLY, 'Responder')}${act('msgfwd', ICO_FWD, 'Reenviar')}${act('msgtrash', ICO_TRASH, 'Eliminar')}${act('msgmore', ICON_DOTS, 'Más')}</div>
     <div class="bio" style="text-align:center">${esc(msgPreview(m.body)).slice(0, 120)}</div>`, 'confirm');
 }
 function msgTrash(mid){
@@ -2026,7 +2039,10 @@ function msgTrash(mid){
 }
 function msgMore(mid){
   const m = S.msgs.find(x => x.id === mid); if (!m) return;
+  const f = msgFlags(m);
   modal(`<div class="sec2" style="text-align:center">Opciones</div>
+    ${f.canEdit ? `<button class="btn ghost msgbtn" data-act="msgedit" data-mid="${mid}">Editar</button>` : ''}
+    ${f.isSt ? '' : `<button class="btn ghost msgbtn" data-act="msgcopy" data-mid="${mid}">Copiar</button>`}
     <button class="btn ghost msgbtn" data-act="msgpin" data-mid="${mid}" data-on="${m.pinned ? 0 : 1}">${m.pinned ? 'Quitar fijado' : 'Fijar'}</button>
     <button class="btn ghost msgbtn" data-act="msgstar" data-mid="${mid}" data-on="${m.starred ? 0 : 1}">${m.starred ? 'Quitar destacado' : 'Destacar'}</button>
     <button class="btn ghost msgbtn" data-act="msgmenu" data-mid="${mid}">Volver</button>`, 'confirm');
