@@ -161,6 +161,11 @@ button.gbl{border:0;font:inherit;cursor:pointer}
 .rq b{display:block;font-size:12px}
 .rq span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
 .rq img{width:36px;height:36px;border-radius:6px;object-fit:cover;flex:none}
+.stcard{display:flex;gap:10px;align-items:center;background:rgba(0,0,0,.25);border-radius:14px;padding:8px;min-width:200px;cursor:pointer}
+.stcard>div{min-width:0;flex:1}
+.stcard b{display:block;font-size:14px}
+.stcard span{display:block;font-size:13px;opacity:.85}
+.stcard img,.stcard video{width:52px;height:52px;border-radius:10px;object-fit:cover;flex:none;background:#000}
 .rbar{display:flex;align-items:center;gap:8px;background:#1c1c1e;border-radius:12px;padding:8px 8px 8px 10px;margin-bottom:8px}
 .rbar .rq{flex:1;min-width:0;margin:0;cursor:default}
 /* Cita dentro de una burbuja: ocupa todo el ancho, aunque el mensaje citado sea corto */
@@ -322,6 +327,19 @@ const API_URL = "https://chat-messenger-api.chat-messenger-io.workers.dev";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mediaUrl = p => p ? API_URL + p : '';
+const STM = /^§estado§(\d+)§([\s\S]*)$/;   // aviso de etiqueta en un estado
+function findStatus(id){
+  id = +id; const st = S.statuses || {};
+  const mine = st.mine || [];
+  const hit = mine.find(i => +i.id === id);
+  if (hit) return {items: mine, ownerId: S.me.id, name: S.me.name, item: hit};
+  for (const f of (st.friends || [])){
+    const it = (f.items || []).find(i => +i.id === id);
+    if (it) return {items: f.items, ownerId: f.user.id, name: f.user.name, item: it};
+  }
+  return null;
+}
+function msgPreview(b){ const x = STM.exec(b || ''); return x ? '@ ' + x[2] : (b || ''); }
 const avatar = (u, cls='av') => u && u.photo
   ? `<img class="${cls}" src="${mediaUrl(u.photo)}" alt="">`
   : `<div class="${cls} ph">${esc(((u && u.name) || '?')[0])}</div>`;
@@ -505,7 +523,7 @@ function fillList(){
   const animRows = !S.rowsShown; S.rowsShown = true;
   const rows = chats.map((c, i) => {
     const o = c.user, l = c.last;
-    const pv = l ? (l.sender_id === S.me.id ? 'Tú: ' : '') + l.body : 'Di hola 👋';
+    const pv = l ? (l.sender_id === S.me.id ? 'Tú: ' : '') + msgPreview(l.body) : 'Di hola 👋';
     return `<div class="row ${animRows ? 'rowin' : ''}" style="animation-delay:${Math.min(i, 10) * 45}ms" data-act="chat" data-id="${c.chatId}">
       <div class="wrap">${avatar(o)}${isOn(o) ? '<span class="dot"></span>' : ''}</div>
       <div style="flex:1;min-width:0"><div class="nm">${esc(o.name)}</div><div class="pv">${esc(pv)}</div></div>
@@ -604,7 +622,7 @@ async function fillChat(){
     j.messages.forEach(m => { if (!have.has(m.id)) S.msgs.push(m); });
     S.msgs.sort((a,b) => a.id - b.id);
     S.lastId = Math.max(S.lastId, S.msgs[S.msgs.length - 1].id);
-    if (prevLast > 0 && fresh.length) NOTI.show(S.other ? S.other.name : 'Nuevo mensaje', fresh[fresh.length - 1].body, 'chat_' + id);
+    if (prevLast > 0 && fresh.length) NOTI.show(S.other ? S.other.name : 'Nuevo mensaje', msgPreview(fresh[fresh.length - 1].body), 'chat_' + id);
   }
   const soc = new Map((j.social || []).map(x => [x.id, x]));
   S.msgs.forEach(m => { const x = soc.get(m.id) || {}; m.reacts = x.reacts || []; m.pinned = !!x.pinned; m.starred = !!x.starred; });
@@ -630,14 +648,15 @@ function fillMsgs(force){
     ...S.msgs.map(m => { const mine = m.sender_id === S.me.id; return {...m, mine, st: mine ? (m.id <= S.otherRead ? 'read' : 'sent') : ''}; }),
     ...S.pending.map(p => ({id:'p' + p.cid, body:p.body, created_at:p.created_at, sender_id:S.me.id, mine:true, reply:p.reply, st: p.status === 'failed' ? 'failed' : 'pending'}))
   ];
-  const sig = all.map(m => m.id + m.st + (m.edited_at || 0) + (m.body || '').length + JSON.stringify([m.reacts || [], !!m.pinned, !!m.starred])).join('|') + '#' + S.otherRead + '#' + !!S.otherTyping + '#' + (S.other ? (S.other.name + S.other.bio + S.other.photo) : '');
+  const shown = all.filter(m => { const x = STM.exec(m.body || ''); return !x || !!findStatus(x[1]); });
+  const sig = (S.stSig || '') + '~' + all.map(m => m.id + m.st + (m.edited_at || 0) + (m.body || '').length + JSON.stringify([m.reacts || [], !!m.pinned, !!m.starred])).join('|') + '#' + S.otherRead + '#' + !!S.otherTyping + '#' + (S.other ? (S.other.name + S.other.bio + S.other.photo) : '');
   if (!force && sig === S.sig) return;
   S.sig = sig;
   const near = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
   const GAP = 120000, R = 19, SM = 5;
   let h = introHTML();
-  all.forEach((m, i) => {
-    const prev = all[i-1], next = all[i+1];
+  shown.forEach((m, i) => {
+    const prev = shown[i-1], next = shown[i+1];
     const ps = !!prev && prev.sender_id === m.sender_id && (m.created_at - prev.created_at) < GAP;
     const ns = !!next && next.sender_id === m.sender_id && (next.created_at - m.created_at) < GAP;
     const radius = m.mine
@@ -648,7 +667,7 @@ function fillMsgs(force){
     const rx = (m.reacts || []).length ? `<div class="rxs">${rxSummary(m.reacts)}</div>` : '';
     h += `<div class="gr ${m.mine ? 'me' : ''}" style="margin-top:${ps ? 2 : 10}px">
       ${flags ? `<div class="mflags">${flags}</div>` : ''}
-      <div class="b" data-mid="${m.id}" style="border-radius:${radius}">${quoteHTML(m.reply)}${esc(m.body)}</div>${rx}${meta}</div>`;
+      <div class="b" data-mid="${m.id}" style="border-radius:${radius}">${quoteHTML(m.reply)}${bodyHTML(m)}</div>${rx}${meta}</div>`;
   });
   if (S.otherTyping) h += '<div class="tyb"><i></i><i></i><i></i></div>';
   box.innerHTML = h;
@@ -1773,6 +1792,7 @@ document.addEventListener('click', async e => {
           <input class="dk" name="note" maxlength="60" required placeholder="¿Qué onda?">
           <button class="btn" type="submit">Publicar</button>
           <button class="btn ghost" type="button" data-act="close">Cancelar</button></form>`, 'note');
+      case 'openst': { const f = findStatus(el.dataset.id); if (!f) return; return viewStatus(f.items, f.ownerId); }
       case 'viewstat': {
         const uid = el.dataset.uid;
         const items = uid === 'mine' ? S.statuses.mine : ((S.statuses.friends.find(f => String(f.user.id) === uid) || {}).items || []);
@@ -1890,10 +1910,18 @@ document.body.insertAdjacentHTML('beforeend', '<input type="file" id="statfile" 
 /* ---------- RESPUESTAS, GESTOS Y EDICIÓN ---------- */
 const ICO_PENCIL = ICO('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>');
 const ICO_REPLY = ICO('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5V20"/>');
+function bodyHTML(m){
+  const x = STM.exec(m.body || ''); if (!x) return esc(m.body);
+  const f = findStatus(x[1]); if (!f) return '';
+  const it = f.item;
+  const th = it.kind === 'note' ? '' : it.mtype === 'video' ? `<video src="${mediaUrl(it.url)}" muted playsinline preload="metadata"></video>` : `<img src="${mediaUrl(it.url)}" alt="">`;
+  return `<div class="stcard" data-act="openst" data-id="${+x[1]}">${th}<div><b>Estado de ${esc(f.name)}</b><span>@ ${esc(x[2])}</span></div></div>`;
+}
 function quoteHTML(r, extra = ''){
   if (!r) return '';
   const head = r.kind === 'status' ? `Estado de ${r.name || ''}` : (r.name || '');
-  return `<div class="rq ${extra}">${r.url ? `<img src="${mediaUrl(r.url)}" alt="">` : ''}<div><b>${esc(head)}</b><span>${esc(r.text || '')}</span></div></div>`;
+  const open = r.kind === 'status' && findStatus(r.id) ? `data-act="openst" data-id="${+r.id}"` : '';
+  return `<div class="rq ${extra}" ${open}>${r.url ? `<img src="${mediaUrl(r.url)}" alt="">` : ''}<div><b>${esc(head)}</b><span>${esc(r.text || '')}</span></div></div>`;
 }
 function updateReplyBar(){
   const box = $('#rbar'); if (!box) return;
@@ -2097,7 +2125,7 @@ const NOTI = {
       const was = prev[c.chatId] || 0, now = next[c.chatId];
       const onThisChat = document.visibilityState === 'visible' && S.screen === 'chat' && S.chatId === c.chatId;
       if (now > was && c.last && c.last.sender_id !== S.me.id && !onThisChat)
-        this.show(c.user.name, c.last.body, 'chat_' + c.chatId);
+        this.show(c.user.name, msgPreview(c.last.body), 'chat_' + c.chatId);
     });
   }
 };
@@ -2120,6 +2148,13 @@ function startPoll(){
       if (S.screen === 'chat'){
         await fillChat();
         // Dentro de un chat también revisamos la lista, para avisar de mensajes de otros chats
+        if (S.tick % 4 === 1){
+          const st = await api('GET', '/api/statuses').catch(() => null);
+          if (st){
+            S.statuses = st;
+            S.stSig = (st.mine || []).map(i => i.id).join(',') + '|' + (st.friends || []).map(f => f.user.id + ':' + (f.items || []).map(i => i.id).join(',')).join(';');
+          }
+        }
         if (S.tick % 2 === 0){
           const r = await api('GET', '/api/chats').catch(() => null);
           if (r && r.chats) NOTI.checkChats(r.chats);
