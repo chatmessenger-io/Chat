@@ -173,7 +173,8 @@ button.gbl{border:0;font:inherit;cursor:pointer}
 .b>.rq span{max-width:none;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #rbar{width:100%}
 .ed{font-size:10px;opacity:.6;margin-right:2px}
-.msgacts{display:flex;justify-content:space-around;gap:10px;margin:4px 0 2px}
+.msgacts{display:flex;justify-content:space-between;gap:4px;margin:4px 0 2px}
+.msgact{min-width:0}
 .msgact{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:#fff;font-size:13px}
 .ma-ico{width:52px;height:52px;border-radius:50%;background:#2c2c2e;display:grid;place-items:center}
 .msgbtn{padding:7px 14px!important;font-size:14px!important;line-height:1.2;min-height:0;box-shadow:none}
@@ -1738,6 +1739,7 @@ document.addEventListener('click', async e => {
       case 'fwdto': return fwdTo(+el.dataset.cid, +el.dataset.mid);
       case 'msgmore': return msgMore(+el.dataset.mid);
       case 'msgmenu': return msgMenu(+el.dataset.mid);
+      case 'msgtrash': return msgTrash(+el.dataset.mid);
       case 'msgpin': return flagMsg(+el.dataset.mid, 'pin', el.dataset.on === '1');
       case 'msgstar': return flagMsg(+el.dataset.mid, 'star', el.dataset.on === '1');
       case 'cancelreply': S.replyTo = null; return updateReplyBar();
@@ -2005,15 +2007,22 @@ function msgMenu(mid){
   const m = S.msgs.find(x => x.id === mid);
   if (!m) return;
   const mine = m.sender_id === S.me.id;
-  const canEdit = mine && (Date.now() - m.created_at) <= 15 * 60 * 1000;
+  const isSt = STM.test(m.body || '');   // aviso de estado: no se edita ni se copia
+  const canEdit = mine && !isSt && (Date.now() - m.created_at) <= 15 * 60 * 1000;
   const myR = (m.reacts || []).find(r => r.u === S.me.id);
   const rx = REACTS.map(e => `<button class="rx ${myR && myR.e === e ? 'on' : ''}" data-act="msgreact" data-mid="${mid}" data-e="${e}" aria-label="Reaccionar ${e}">${e}</button>`).join('');
   const act = (a, svg, label) => `<button class="msgact" data-act="${a}" data-mid="${mid}"><span class="ma-ico">${svg}</span><span>${label}</span></button>`;
   modal(`<div class="rxrow">${rx}</div>
-    <div class="msgacts">${canEdit ? act('msgedit', ICO_PENCIL, 'Editar') : ''}${act('msgcopy', ICO_COPY, 'Copiar')}${act('msgreply', ICO_REPLY, 'Responder')}${act('msgfwd', ICO_FWD, 'Reenviar')}${act('msgmore', ICON_DOTS, 'Más')}</div>
-    <div class="bio" style="text-align:center">${esc(m.body).slice(0, 120)}</div>
+    <div class="msgacts">${canEdit ? act('msgedit', ICO_PENCIL, 'Editar') : ''}${isSt ? '' : act('msgcopy', ICO_COPY, 'Copiar')}${act('msgreply', ICO_REPLY, 'Responder')}${act('msgfwd', ICO_FWD, 'Reenviar')}${act('msgmore', ICON_DOTS, 'Más')}${act('msgtrash', ICO_TRASH, 'Eliminar')}</div>
+    <div class="bio" style="text-align:center">${esc(msgPreview(m.body)).slice(0, 120)}</div>`, 'confirm');
+}
+function msgTrash(mid){
+  const m = S.msgs.find(x => x.id === mid); if (!m) return;
+  const mine = m.sender_id === S.me.id;
+  modal(`<div class="sec2" style="text-align:center">¿Eliminar mensaje?</div>
     <button class="btn ghost msgbtn" data-act="msgdel" data-mid="${mid}" data-all="0">Eliminar para mí</button>
-    ${mine ? `<button class="btn danger msgbtn" data-act="msgdel" data-mid="${mid}" data-all="1">Eliminar para todos</button>` : ''}`, 'confirm');
+    ${mine ? `<button class="btn danger msgbtn" data-act="msgdel" data-mid="${mid}" data-all="1">Eliminar para todos</button>` : ''}
+    <button class="btn ghost msgbtn" data-act="msgmenu" data-mid="${mid}">Cancelar</button>`, 'confirm');
 }
 function msgMore(mid){
   const m = S.msgs.find(x => x.id === mid); if (!m) return;
