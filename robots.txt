@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /Chat/
+
+Sitemap: https://chatmessenger-io.github.io/Chat/sitemap.xml
