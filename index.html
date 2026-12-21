@@ -340,7 +340,7 @@ button.gbl{border:0;font:inherit;cursor:pointer}
 .btn{filter:brightness(1.12);box-shadow:0 6px 22px color-mix(in srgb,var(--blue) 50%,transparent)}
 .btn.ghost{background:rgba(255,255,255,.18)}
 /* LOGIN: fondo completo teñido + tarjeta difuminada (blur) con brillo central del tema */
-.auth.v2{background:var(--fondo-tint, url('assets/fondo.jpg')) center/cover no-repeat #000}
+.auth.v2{background:var(--fondo-tint, url('assets/neon.jpg')) center/cover no-repeat #000}
 .auth.v2 .glass{background-color:rgba(10,12,10,.38);background-image:radial-gradient(55% 40% at 50% 42%,color-mix(in srgb,var(--blue) 42%,transparent),transparent 75%);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);border:1px solid rgba(255,255,255,.18);box-shadow:0 30px 60px rgba(0,0,0,.35)}
 .auth.v2 .glass::before{display:none}
 </style>
@@ -640,48 +640,41 @@ function applyAccent(c){
   setTint(col);
   document.documentElement.style.setProperty('--blue2', hex);
 }
-/* FONDO NEÓN: generado en canvas con el color del tema o del chat, cacheado por color */
-const NEON_C = {};
-function neonPath(x, p){ x.beginPath(); x.moveTo(p[0][0], p[0][1]); x.bezierCurveTo(p[1][0], p[1][1], p[2][0], p[2][1], p[3][0], p[3][1]); }
+/* FONDO: assets/neon.jpg (1080x1920) teñido con el color del tema o del chat, cacheado por color */
+const NEON_C = {}; let NEON_IMG = null;
+function neonImg(){
+  return NEON_IMG || (NEON_IMG = new Promise((res, rej) => {
+    const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('fondo')); i.src = 'assets/neon.jpg';
+  }));
+}
 function neonBg(c){
-  if (NEON_C[c]) return NEON_C[c];
-  const W = 720, H = 1280;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const x = cv.getContext('2d');
-  x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
-  const curves = [
-    [[-60, 260], [240, 90], [420, 520], [800, 300]],
-    [[-60, 700], [200, 600], [500, 960], [800, 780]],
-    [[-60, 1060], [260, 940], [520, 1200], [800, 1020]],
-    [[260, -60], [330, 360], [560, 480], [800, 330]]
-  ];
-  x.lineCap = 'round';
-  x.globalCompositeOperation = 'lighter';
-  for (const p of curves){
-    x.strokeStyle = c; x.shadowColor = c;
-    x.globalAlpha = 0.35; x.lineWidth = 40; x.shadowBlur = 70; neonPath(x, p); x.stroke();
-    x.globalAlpha = 0.8;  x.lineWidth = 9;  x.shadowBlur = 26; neonPath(x, p); x.stroke();
-    x.globalAlpha = 0.9;  x.lineWidth = 2.5; x.shadowBlur = 8; x.strokeStyle = '#ffffff'; x.shadowColor = c; neonPath(x, p); x.stroke();
-    x.strokeStyle = c;
-  }
-  x.globalAlpha = 1; x.shadowBlur = 0; x.globalCompositeOperation = 'source-over';
-  x.fillStyle = 'rgba(0,0,0,0.22)';
-  for (let y = 0; y < H; y += 4) x.fillRect(0, y, W, 2);
-  const g = x.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, H * 0.78);
-  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.85)');
-  x.fillStyle = g; x.fillRect(0, 0, W, H);
-  return (NEON_C[c] = cv.toDataURL('image/jpeg', 0.88));
+  if (NEON_C[c]) return Promise.resolve(NEON_C[c]);
+  return neonImg().then(im => {
+    const W = 1080, H = 1920;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const x = cv.getContext('2d');
+    x.drawImage(im, 0, 0, W, H);
+    x.globalCompositeOperation = 'color'; x.fillStyle = c; x.fillRect(0, 0, W, H);
+    return (NEON_C[c] = cv.toDataURL('image/jpeg', 0.9));
+  });
 }
 function setTint(c){
-  document.documentElement.style.setProperty('--fondo-tint', `url("${neonBg(c)}")`);
-  applyVars();
+  neonBg(c).then(u => {
+    document.documentElement.style.setProperty('--fondo-tint', `url("${u}")`);
+    applyVars();
+  }).catch(() => {});
 }
 function applyVars(){
   const el = $('#cs'); if (!el) return;
   const mine = S.pc.bubble || S.prefs.global.bubble || '#30d158';
   el.style.setProperty('--mine', mine);
   const b = getBg('chat_' + S.chatId) || getBg('global');
-  el.style.setProperty('--bgc', b ? bgCss(b) : `url("${neonBg(mine)}") center/cover no-repeat`);
+  if (b){ el.style.setProperty('--bgc', bgCss(b)); return; }
+  if (NEON_C[mine]) el.style.setProperty('--bgc', `url("${NEON_C[mine]}") center/cover no-repeat`);
+  else {
+    el.style.setProperty('--bgc', 'url("assets/neon.jpg") center/cover no-repeat');
+    neonBg(mine).then(applyVars).catch(() => {});
+  }
 }
 
 async function fillChat(){
@@ -915,7 +908,7 @@ function setBg(k, val){
     return true;
   } catch(e){ toast('No hay espacio en el navegador para guardar esa imagen'); return false; }
 }
-function bgCss(b){ if (!b) return 'var(--fondo-tint, url("assets/fondo.jpg")) center/cover no-repeat'; return b.type === 'img' ? `url("${b.v}") center/cover no-repeat` : b.v; }
+function bgCss(b){ if (!b) return 'var(--fondo-tint, url("assets/neon.jpg")) center/cover no-repeat'; return b.type === 'img' ? `url("${b.v}") center/cover no-repeat` : b.v; }
 function fileToDataUrl(file, max){
   return compress(file, max).then(blob => new Promise((res, rej) => {
     const r = new FileReader();
