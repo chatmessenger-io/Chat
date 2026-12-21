@@ -48,6 +48,25 @@ textarea.dk{resize:vertical;min-height:70px}
 .eye:active{background:rgba(255,255,255,.12)}
 /* SCROLL: el contenido de ajustes y formularios debe hacer scroll sin achicar sus campos */
 .lb{min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+/* AUTH v2: tarjeta oscura con brillo verde sobre fondo blanco */
+.auth.v2{background:#fff;padding:24px 16px}
+.auth.v2 .glass{position:relative;overflow:hidden;background:#050805;backdrop-filter:none;-webkit-backdrop-filter:none;border:0;border-radius:32px;padding:36px 24px 30px;gap:14px;box-shadow:0 30px 60px rgba(0,0,0,.28);color:#fff}
+/* fondo: imagen + degradado oscuro, teñida con el color del tema (--blue) */
+.auth.v2 .glass::before{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.65)),var(--fondo-tint, url('assets/fondo.jpg')) center/cover no-repeat;pointer-events:none}
+.auth.v2 .glass > *{position:relative;z-index:1}
+.auth.v2 h1{font-size:24px;font-weight:700;text-shadow:none;color:#fff}
+.auth.v2 h2{font-size:22px;font-weight:700;text-shadow:none;color:#fff}
+.auth.v2 .inp{background:#141414;border:1px solid #2a2a2a;border-radius:999px;padding:14px 20px;color:#fff}
+.auth.v2 .inp::placeholder{color:#7a7a7a}
+.auth.v2 .inp:focus{border-color:var(--blue)}
+.auth.v2 .pw .eye{color:#8e8e93}
+.auth.v2 .q{background:#141414;border-radius:16px;color:#cfcfcf}
+.auth.v2 .abtn{display:flex;align-items:center;justify-content:space-between;width:100%;background:#141414;border:1px solid #2a2a2a;border-radius:999px;padding:7px 7px 7px 22px;color:#fff;font-weight:600;font-size:16px;box-shadow:none}
+.auth.v2 .abtn i{width:42px;height:42px;border-radius:50%;background:var(--blue);display:grid;place-items:center;color:#06140a;box-shadow:0 0 18px var(--blue);flex:none}
+.auth.v2 .abtn:active{transform:scale(.99)}
+.auth.v2 .lnk{color:var(--blue)}
+.auth.v2 .err{color:#ff6b62}
+.auth.v2 .glass > div:last-child{color:#bdbdbd}
 .lb > *, form > *, .sec > *, .glass > *{flex-shrink:0}
 .screen{max-width:100%;overflow:hidden}
 /* AJUSTES POR SECCIONES */
@@ -425,6 +444,7 @@ function toLogin(){
 
 /* ---------- AUTH ---------- */
 function renderAuth(){
+  setTint(document.documentElement.style.getPropertyValue('--blue').trim() || '#30d158');
   const reg = S.mode === 'register', rec = S.mode === 'recover';
   const title = rec ? 'Recuperar contraseña' : reg ? 'Crear cuenta' : 'Iniciar sesión';
   const btn = rec ? (S.question ? 'Cambiar contraseña' : 'Ver pregunta') : reg ? 'Crear cuenta' : 'Entrar';
@@ -436,7 +456,7 @@ function renderAuth(){
     ? `<a class="lnk" data-go="login">Volver a iniciar sesión</a>`
     : reg ? `¿Ya tienes cuenta? <a class="lnk" data-go="login">Entrar</a>`
     : `<a class="lnk" data-go="recover">¿Olvidaste tu contraseña?</a><br><br>¿No tienes cuenta? <a class="lnk" data-go="register">Crear cuenta</a>`;
-  $('#app').innerHTML = `<div class="auth"><div class="glass">
+  $('#app').innerHTML = `<div class="auth v2"><div class="glass">
     <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:2px">${logo(72)}<h1 style="font-size:26px">Chat Messenger</h1></div>
     <h2 style="text-align:center;font-weight:600;font-size:18px">${title}</h2>
     <form id="af" style="display:flex;flex-direction:column;gap:12px">
@@ -446,7 +466,7 @@ function renderAuth(){
       ${reg ? `<input class="inp" name="question" placeholder="Pregunta de recuperación (ej. ¿Nombre de tu mascota?)" maxlength="120" required>
                <input class="inp" name="answer" placeholder="Respuesta de recuperación" required>` : ''}
       <div class="err" id="aerr"></div>
-      <button class="btn" type="submit">${btn}</button>
+      <button class="abtn" type="submit"><span>${btn}</span><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></button>
     </form>
     <div style="text-align:center;font-size:14px">${foot}</div>
   </div></div>`;
@@ -609,7 +629,31 @@ function applyAccent(c){
   const [r, g, b] = mix(col);
   const hex = '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
   document.documentElement.style.setProperty('--blue', col);
+  setTint(col);
   document.documentElement.style.setProperty('--blue2', hex);
+}
+/* FONDO TEÑIDO: misma imagen (assets/fondo.jpg) en el color del tema, generada en canvas y cacheada */
+let FONDO_P = null; const TINT_C = {};
+function fondoImg(){
+  return FONDO_P || (FONDO_P = new Promise((res, rej) => {
+    const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('fondo')); i.src = 'assets/fondo.jpg';
+  }));
+}
+async function tintFor(c){
+  if (TINT_C[c]) return TINT_C[c];
+  const im = await fondoImg();
+  const w = 720, h = Math.round(720 * im.naturalHeight / im.naturalWidth);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d');
+  ctx.drawImage(im, 0, 0, w, h);
+  ctx.globalCompositeOperation = 'color'; ctx.fillStyle = c; ctx.fillRect(0, 0, w, h);
+  return (TINT_C[c] = cv.toDataURL('image/jpeg', 0.86));
+}
+function setTint(c){
+  tintFor(c).then(u => {
+    document.documentElement.style.setProperty('--fondo-tint', `url("${u}")`);
+    applyVars();
+  }).catch(() => {});
 }
 function applyVars(){
   const el = $('#cs'); if (!el) return;
@@ -848,7 +892,7 @@ function setBg(k, val){
     return true;
   } catch(e){ toast('No hay espacio en el navegador para guardar esa imagen'); return false; }
 }
-function bgCss(b){ if (!b) return 'url("assets/fondo.jpg") center/cover no-repeat'; return b.type === 'img' ? `url("${b.v}") center/cover no-repeat` : b.v; }
+function bgCss(b){ if (!b) return 'var(--fondo-tint, url("assets/fondo.jpg")) center/cover no-repeat'; return b.type === 'img' ? `url("${b.v}") center/cover no-repeat` : b.v; }
 function fileToDataUrl(file, max){
   return compress(file, max).then(blob => new Promise((res, rej) => {
     const r = new FileReader();
