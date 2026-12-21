@@ -84,7 +84,7 @@ textarea.dk{resize:vertical;min-height:70px}
 .radio.on{color:#fff}
 .radio i{width:22px;height:22px;border-radius:50%;border:2px solid #636366;flex:none;box-sizing:border-box}
 .radio.on i{border-color:var(--green);background:radial-gradient(circle,var(--green) 0 6px,transparent 7px)}
-.bgtile{display:flex;align-items:flex-end;width:100%;height:84px;border-radius:14px;border:2px solid transparent;background:url("assets/fondo.jpg") center/cover no-repeat;color:#fff;font-weight:600;padding:8px 10px;text-shadow:0 1px 4px #000;margin-bottom:12px}
+.bgtile{display:flex;align-items:flex-end;width:100%;height:84px;border-radius:14px;border:2px solid transparent;background:url("assets/neon.jpg") center/cover no-repeat;color:#fff;font-weight:600;padding:8px 10px;text-shadow:0 1px 4px #000;margin-bottom:12px}
 .bgtile.on{border-color:var(--green)}
 .flyout{position:fixed;z-index:300;min-width:210px;background:#2c2c2e;border:1px solid rgba(255,255,255,.08);border-radius:12px;box-shadow:0 14px 36px rgba(0,0,0,.6);padding:6px;animation:flyIn .14s ease-out}
 @keyframes flyIn{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
@@ -381,7 +381,7 @@ function activo(ms){
 }
 const isOn = u => u && u.last_seen && (Date.now() - u.last_seen) < 120000;
 
-const BUBBLES = ['#0a84ff','#30d158','#ff375f','#ff9f0a','#bf5af2','#64d2ff','#ffd60a','#2c2c2e'];
+const BUBBLES = ['#30d158','#0a84ff','#ff375f','#ff9f0a','#bf5af2','#64d2ff','#ffd60a','#2c2c2e'];
 const BGS = ['#000000','#0b1d13','#1a0b2e','#2b1d0e','linear-gradient(160deg,#0f2027,#2c5364)','linear-gradient(160deg,#41295a,#2f0743)','linear-gradient(160deg,#134e5e,#71b280)','linear-gradient(160deg,#000428,#004e92)'];
 const PRIV_ALL = [['all','Todos'],['friends','Solo amigos'],['none','Nadie']];
 const PRIV_FIND = [['all','Todos'],['friends','Solo amigos en común'],['none','Nadie']];
