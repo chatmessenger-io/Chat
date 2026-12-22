@@ -516,6 +516,7 @@ async function startAs(j){
 async function loadMe(){
   const j = await api('GET', '/api/me');
   S.me = j.me; S.prefs = {global: j.prefs || {}}; S.blocked = j.blocked || []; applyAccent(S.prefs.global.bubble);
+  kvPut('me', {me: j.me, prefs: j.prefs || {}, blocked: j.blocked || []});  // respaldo para abrir sin conexión
 }
 
 /* ---------- ROUTER ---------- */
@@ -605,11 +606,55 @@ function checkStatusNotify(st){
   saveSeen([...seen, ...ids]);
 }
 
-/* CACHÉ LOCAL: lista de chats y últimos mensajes por usuario, para mostrarlos al instante */
-const CACHE_KEY = () => 'cm_cache_' + (S.me ? S.me.id : 'x');
-function cacheRead(){ try { return JSON.parse(localStorage.getItem(CACHE_KEY()) || 'null') || {chats:null, msgs:{}}; } catch(e){ return {chats:null, msgs:{}}; } }
-function cacheWrite(c){ try { localStorage.setItem(CACHE_KEY(), JSON.stringify(c)); } catch(e){} }
-function cacheClearAll(){ try { Object.keys(localStorage).filter(k => k.startsWith('cm_cache_')).forEach(k => localStorage.removeItem(k)); } catch(e){} }
+/* ALMACENAMIENTO LOCAL (IndexedDB): chats, estados, todos los mensajes, última conexión y racha, por usuario */
+let CDB = null;
+const CMEM = {chats: null, statuses: null, msgs: {}};   // espejo en memoria de lo guardado
+const UKEY = () => 'u:' + (S.me ? S.me.id : 'x') + ':';
+function cdbOpen(){
+  return new Promise(res => {
+    try {
+      const r = indexedDB.open('cm_store', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => res(null);
+    } catch(e){ res(null); }
+  });
+}
+function kvGet(k){
+  return new Promise(res => {
+    if (!CDB) return res(undefined);
+    try { const q = CDB.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }
+    catch(e){ res(undefined); }
+  });
+}
+function kvPut(k, v){ try { if (CDB) CDB.transaction('kv', 'readwrite').objectStore('kv').put(v, k); } catch(e){} }
+function kvDelPrefix(p){
+  if (!CDB) return;
+  try {
+    const st = CDB.transaction('kv', 'readwrite').objectStore('kv');
+    const q = st.openCursor(IDBKeyRange.bound(p, p + '\uffff'));
+    q.onsuccess = () => { const c = q.result; if (c){ c.delete(); c.continue(); } };
+  } catch(e){}
+}
+async function cacheLoadUser(){
+  const p = UKEY();
+  CMEM.chats = (await kvGet(p + 'chats')) || null;
+  CMEM.statuses = (await kvGet(p + 'statuses')) || null;
+  CMEM.msgs = {};
+}
+async function cacheChat(cid){
+  if (!(cid in CMEM.msgs)) CMEM.msgs[cid] = (await kvGet(UKEY() + 'c:' + cid)) || null;
+  return CMEM.msgs[cid];
+}
+function cacheSaveChats(c){ CMEM.chats = c; kvPut(UKEY() + 'chats', c); }
+function cacheSaveStatuses(st){ CMEM.statuses = st; kvPut(UKEY() + 'statuses', st); }
+function cacheSaveChat(cid, d){ CMEM.msgs[cid] = d; kvPut(UKEY() + 'c:' + cid, d); }
+function cacheClearAll(){
+  kvDelPrefix(UKEY());
+  kvDelPrefix('me');
+  CMEM.chats = null; CMEM.statuses = null; CMEM.msgs = {};
+  try { Object.keys(localStorage).filter(k => k.startsWith('cm_cache_')).forEach(k => localStorage.removeItem(k)); } catch(e){}
+}
 
 async function refreshList(){
   // Los chats no dependen de los estados: si los estados fallan, la lista igual se muestra
@@ -617,12 +662,12 @@ async function refreshList(){
   if (a.status === 'fulfilled'){
     NOTI.checkChats(a.value.chats);
     S.chats = a.value.chats; S.chatsLoaded = true; S.listErr = '';
-    const cc = cacheRead(); cc.chats = a.value.chats; cacheWrite(cc);
+    cacheSaveChats(a.value.chats);
   } else {
     S.listErr = a.reason && a.reason.message ? a.reason.message : 'No se pudieron cargar los chats';
     S.chatsLoaded = true;
   }
-  if (b.status === 'fulfilled'){ S.statuses = b.value; checkStatusNotify(b.value); }
+  if (b.status === 'fulfilled'){ S.statuses = b.value; cacheSaveStatuses(b.value); checkStatusNotify(b.value); }
   else if (!S.statusErrShown){ S.statusErrShown = true; toast('Estados: ' + (b.reason && b.reason.message ? b.reason.message : 'error')); }
   if (S.screen === 'list') fillList();
 }
@@ -634,7 +679,11 @@ async function loadRacha(force){
   if (!S.chatId || !$('#racha')) return;
   if (!force && Date.now() - RACHA_T < 60000) return;
   RACHA_T = Date.now();
-  try { S.racha = await api('GET', `/api/chats/${S.chatId}/racha`); paintRacha(); } catch(e){}
+  try {
+    const cid = S.chatId;
+    S.racha = await api('GET', `/api/chats/${cid}/racha`); paintRacha();
+    const cur = (await cacheChat(cid)) || {}; cur.racha = S.racha; cacheSaveChat(cid, cur);
+  } catch(e){}
 }
 function paintRacha(){
   const b = $('#racha'), r = S.racha; if (!b || !r) return;
@@ -652,8 +701,9 @@ async function openChat(chatId, userId){
   if (!id){ const j = await api('POST', '/api/chats/open', {id: userId}); id = j.chatId; }
   const c = S.chats.find(x => x.chatId === id);
   Object.assign(S, {racha:null, chatId:id, replyTo:null, msgs:[], pending:[], lastId:0, otherRead:0, lastRead:-1, sig:'', pc:{}, other: c ? c.user : null, screen:'chat'});
-  const cc = cacheRead(), cm = cc.msgs && cc.msgs[id];
+  const cm = await cacheChat(id);
   if (cm) S.pc = cm.pc || {};
+  if (cm && cm.racha) S.racha = cm.racha;
   if (cm && cm.msgs && cm.msgs.length){ S.msgs = cm.msgs; S.lastId = cm.lastId || 0; S.other = cm.other || S.other; S.otherRead = cm.otherRead || 0; S.replaceMsgs = true; }
   render(); await fillChat(); loadRacha(true);
 }
@@ -760,10 +810,8 @@ async function fillChat(){
   const sub = $('#sub'); if (sub) sub.textContent = S.other && S.other.last_seen ? activo(S.other.last_seen) : '';
   if (j.top && j.top > S.lastId) S.lastId = j.top;
   S.otherTyping = !!j.typing;
-  const cc2 = cacheRead(); cc2.msgs = cc2.msgs || {};
-  cc2.msgs[id] = {msgs: S.msgs.slice(-60), lastId: S.lastId, other: S.other, otherRead: S.otherRead, pc: S.pc};
-  const ks = Object.keys(cc2.msgs); if (ks.length > 8) ks.slice(0, ks.length - 8).forEach(k => delete cc2.msgs[k]);
-  cacheWrite(cc2);
+  const prev = (await cacheChat(id)) || {};
+  cacheSaveChat(id, {msgs: S.msgs, lastId: S.lastId, other: S.other, otherRead: S.otherRead, pc: S.pc, racha: S.racha || prev.racha || null});
   applyVars(); fillMsgs(false);
 }
 
@@ -2326,7 +2374,21 @@ applyAppIcon();
 (async function boot(){
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (localStorage.getItem('cm_token')){
-    try{ await loadMe(); S.screen = 'list'; const cc = cacheRead(); if (cc.chats){ S.chats = cc.chats; S.chatsLoaded = true; } }
+    try{
+      CDB = await cdbOpen();
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      try { await loadMe(); }
+      catch(e){
+        // Sin conexión: se usa el respaldo guardado; la sesión no se cierra
+        const saved = await kvGet('me');
+        if (!saved || !/Sin conexión/.test(e.message)) throw e;
+        S.me = saved.me; S.prefs = {global: saved.prefs || {}}; S.blocked = saved.blocked || []; applyAccent(S.prefs.global.bubble);
+      }
+      S.screen = 'list';
+      await cacheLoadUser();
+      if (CMEM.chats){ S.chats = CMEM.chats; S.chatsLoaded = true; }
+      if (CMEM.statuses) S.statuses = CMEM.statuses;
+    }
     catch(e){ localStorage.removeItem('cm_token'); S.screen = 'auth'; }
   }
   render();
