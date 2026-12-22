@@ -326,6 +326,7 @@ button.gbl{border:0;font:inherit;cursor:pointer}
 .viewer .vreply{touch-action:auto}
 .viewer img,.viewer video{max-width:100%;max-height:100%}
 .bars{position:absolute;top:12px;left:10px;right:10px;display:flex;gap:4px;z-index:2}
+.vtime{position:absolute;top:22px;left:12px;z-index:2;font-size:12px;color:#fff;background:rgba(0,0,0,.45);padding:3px 10px;border-radius:12px;white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .bars i{flex:1;height:3px;background:#444;border-radius:2px}
 .bars i.on{background:#fff}
 .bars i{position:relative;overflow:hidden}
@@ -384,6 +385,13 @@ const avatar = (u, cls='av') => u && u.photo
 const hhmm = ms => new Date(ms).toLocaleTimeString('es', {hour:'2-digit', minute:'2-digit'});
 const fmtList = ms => { const d = new Date(ms), n = new Date(); return d.toDateString() === n.toDateString() ? hhmm(ms) : d.toLocaleDateString('es', {day:'numeric', month:'short'}); };
 const monthYear = ms => new Date(ms).toLocaleDateString('es', {month:'long', year:'numeric'});
+// Hora de subida del estado: "hoy 14:32" o "21 dic, 14:32"
+const stWhen = ms => {
+  if (!ms) return '';
+  const d = new Date(ms), n = new Date();
+  const dia = d.toDateString() === n.toDateString() ? 'Hoy' : d.toLocaleDateString('es', {day:'numeric', month:'short'});
+  return 'Subido ' + dia.toLowerCase() + ' · ' + hhmm(ms);
+};
 function activo(ms){
   const m = (Date.now() - ms) / 60000;
   if (m < 2) return 'Activo(a) ahora';
@@ -1237,7 +1245,8 @@ function vshow(){
         ? `<button class="vedit" data-act="vcapedit">${capText || 'Añadir comentario'} ${ICO_PENCIL}</button>`
         : capText}</div>`
     : '';
-  v.innerHTML = `${bars}${media}${capBox}
+  const cuando = it.created_at ? `<div class="vtime">${stWhen(it.created_at)}</div>` : '';
+  v.innerHTML = `${bars}${cuando}${media}${capBox}
     ${showDots ? `<button class="vdots" data-act="vmenu" aria-label="Opciones">${ICON_DOTS}</button>` : ''}
     ${mineSt ? `<button class="vviews" data-act="vviewers" data-id="${it.id}">${ICO_EYE} Visto por ${it.views || 0}${it.likes ? ` <span class="vlk">${ICO_HEART} ${it.likes}</span>` : ''}</button>` : ''}
     <button class="vclose" data-act="closeviewer" aria-label="Cerrar">✕</button>
