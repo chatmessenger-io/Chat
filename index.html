@@ -349,6 +349,12 @@ button.gbl{border:0;font:inherit;cursor:pointer}
 .auth.v2{background:var(--fondo-tint, url('assets/neon.jpg')) center/cover no-repeat #000}
 .auth.v2 .glass{background-color:rgba(10,12,10,.38);background-image:radial-gradient(55% 40% at 50% 42%,color-mix(in srgb,var(--blue) 42%,transparent),transparent 75%);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);border:1px solid rgba(255,255,255,.18);box-shadow:0 30px 60px rgba(0,0,0,.35)}
 .auth.v2 .glass::before{display:none}
+/* racha del chat */
+.racha{display:flex;align-items:center;gap:3px;padding:4px 8px;border-radius:14px;font-weight:700;font-size:14px;color:var(--mine,var(--blue));border:0;background:none;cursor:pointer}
+.racha svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
+.racha[data-state="on"] svg{fill:currentColor;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--mine,var(--blue)) 70%,transparent))}
+.racha[data-state="warm"] svg{fill:color-mix(in srgb,var(--mine,var(--blue)) 35%,transparent)}
+.racha[data-state="off"]{color:#6e7378}
 </style>
 </head>
 <body>
@@ -622,15 +628,34 @@ async function refreshList(){
 }
 
 /* ---------- CHAT ---------- */
+const ICO_FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.6 3.3 4.3 5.4 4.3 9.8a4.3 4.3 0 0 1-8.6 0c0-1.7.7-3 1.8-4 .2 1.6 1 2.6 2.1 3C11.4 7.6 11.7 4.8 12 2.5z"/></svg>';
+let RACHA_T = 0;
+async function loadRacha(force){
+  if (!S.chatId || !$('#racha')) return;
+  if (!force && Date.now() - RACHA_T < 60000) return;
+  RACHA_T = Date.now();
+  try { S.racha = await api('GET', `/api/chats/${S.chatId}/racha`); paintRacha(); } catch(e){}
+}
+function paintRacha(){
+  const b = $('#racha'), r = S.racha; if (!b || !r) return;
+  b.dataset.state = r.active ? 'on' : (r.count > 0 ? 'warm' : 'off');
+  b.innerHTML = ICO_FLAME + `<span>${r.count}</span>`;
+}
+function showRacha(){
+  const r = S.racha || {count: 0};
+  if (r.active) return toast(`Racha de ${r.count} días. ${r.today ? 'Hoy ya hablaron.' : 'Hablen hoy para mantenerla.'}`);
+  if (r.count > 0) return toast(`Encendiéndose: ${r.count} de 3 días. Sigan hablando cada día.`);
+  toast('Sin racha. Hablen los dos hoy para empezarla.');
+}
 async function openChat(chatId, userId){
   let id = chatId;
   if (!id){ const j = await api('POST', '/api/chats/open', {id: userId}); id = j.chatId; }
   const c = S.chats.find(x => x.chatId === id);
-  Object.assign(S, {chatId:id, replyTo:null, msgs:[], pending:[], lastId:0, otherRead:0, lastRead:-1, sig:'', pc:{}, other: c ? c.user : null, screen:'chat'});
+  Object.assign(S, {racha:null, chatId:id, replyTo:null, msgs:[], pending:[], lastId:0, otherRead:0, lastRead:-1, sig:'', pc:{}, other: c ? c.user : null, screen:'chat'});
   const cc = cacheRead(), cm = cc.msgs && cc.msgs[id];
   if (cm) S.pc = cm.pc || {};
   if (cm && cm.msgs && cm.msgs.length){ S.msgs = cm.msgs; S.lastId = cm.lastId || 0; S.other = cm.other || S.other; S.otherRead = cm.otherRead || 0; S.replaceMsgs = true; }
-  render(); await fillChat();
+  render(); await fillChat(); loadRacha(true);
 }
 
 function renderChat(){
@@ -639,12 +664,13 @@ function renderChat(){
     <div class="chatTop">
       <button class="iconbtn" data-act="back" style="background:none">${ICON_BACK}</button>
       <button class="ctopUser" data-act="chatprofile">${avatar(o,'av')}<div style="min-width:0"><div class="nm">${esc(o.name)}</div><div class="sub" id="sub"></div></div></button>
+      <button class="racha" id="racha" data-state="off" aria-label="Racha del chat"></button>
       <button class="iconbtn" data-act="info" style="background:none">${ICON_INFO}</button>
     </div>
     <div class="msgs" id="msgs"></div>
     <form class="composer" id="cf"><div id="rbar"></div><div class="pill"><input id="txt" placeholder="Mensaje" autocomplete="off"><button class="sendbtn" type="submit" aria-label="Enviar">${ICON_SEND}</button></div></form>
   </div>`;
-  applyVars(); S.sig = ''; fillMsgs(true);
+  applyVars(); S.sig = ''; fillMsgs(true); $('#racha').onclick = showRacha; paintRacha();
 }
 
 function applyAccent(c){
@@ -712,6 +738,7 @@ async function fillChat(){
   const id = S.chatId; if (!id) return;
   const after = S.replaceMsgs ? 0 : S.lastId;
   let j; try { j = await api('GET', `/api/chats/${id}/messages?after=${after}`); } catch(e){ return; }
+  loadRacha();
   if (S.chatId !== id) return;
   if (S.replaceMsgs){ S.replaceMsgs = false; S.msgs = []; S.lastId = 0; }
   S.other = j.other; S.otherRead = j.otherRead; S.pc = j.prefs.chat || {}; S.prefs.global = j.prefs.global || {};
@@ -795,6 +822,7 @@ async function sendMsg(f){
     S.pending = S.pending.filter(x => x.cid !== cid);
     if (!S.msgs.some(m => m.id === j.message.id)) S.msgs.push(j.message);
     S.msgs.sort((a,b) => a.id - b.id);
+    loadRacha(true);
     S.lastId = Math.max(S.lastId, j.message.id);
   }catch(e){ p.status = 'failed'; }
   fillMsgs(true);
